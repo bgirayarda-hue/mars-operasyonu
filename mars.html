@@ -1,0 +1,552 @@
+HTML
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mars Operasyonu: Taktiksel Hava Savaşı & Zıplama</title>
+    <style>
+        body, html { margin: 0; padding: 0; overflow: hidden; width: 100%; height: 100%; background-color: #0b0514; font-family: 'Segoe UI', sans-serif; user-select: none; }
+        #canvas-container { width: 100%; height: 100%; display: block; }
+        #hud { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; box-sizing: border-box; }
+        
+        #title-container { position: absolute; top: 20px; left: 50%; transform: translateX(-50%); text-align: center; display: none; }
+        #title-text { font-size: 24pt; font-weight: 900; letter-spacing: 5px; text-transform: uppercase; margin: 0; padding: 10px 30px; border-radius: 4px; box-shadow: 0 0 15px rgba(0,0,0,0.5); }
+        .kral-style { color: #ff00ff; background: rgba(255, 0, 255, 0.1); border: 2px solid #ff00ff; text-shadow: 0 0 10px #ff00ff; }
+        .sovalye-style { color: #ffd700; background: rgba(255, 215, 0, 0.1); border: 2px solid #ffd700; text-shadow: 0 0 10px #ffd700; }
+        .level-style { color: #00ff66; background: rgba(0, 255, 102, 0.1); border: 2px solid #00ff66; text-shadow: 0 0 15px #00ff66; }
+        
+        #vitals { position: absolute; bottom: 30px; left: 30px; display: flex; flex-direction: column; gap: 8px; font-family: monospace; pointer-events: none; }
+        .stat-container { display: flex; align-items: center; gap: 10px; background: rgba(10, 5, 20, 0.85); border: 1px solid #ff4500; padding: 10px 20px; border-radius: 4px; }
+        #hp-box { color: #ff4500; font-size: 14pt; font-weight: bold; min-width: 90px; }
+        
+        #hp-bar-bg, #xp-bar-bg { width: 150px; height: 12px; background: rgba(255, 69, 0, 0.2); border-radius: 3px; overflow: hidden; border: 1px solid rgba(255, 69, 0, 0.4); }
+        #hp-bar-fill { width: 100%; height: 100%; background: linear-gradient(90deg, #ff4500, #ff8c00); transition: width 0.1s ease; }
+        
+        .xp-theme { border-color: #00ff66 !important; }
+        #xp-box { color: #00ff66; font-size: 14pt; font-weight: bold; min-width: 90px; }
+        #xp-bar-bg { background: rgba(0, 255, 102, 0.1); border-color: rgba(0, 255, 102, 0.4); }
+        #xp-bar-fill { width: 0%; height: 100%; background: linear-gradient(90deg, #00ff66, #00ffcc); transition: width 0.2s ease; }
+
+        .danger-alert { animation: danger-pulse 0.5s infinite alternate; border-color: #ff003c !important; }
+        .danger-text { color: #ff003c !important; }
+        
+        .ct-theme { border-color: #00ffff !important; }
+        .ct-text { color: #00ffff !important; }
+        .ct-fill { background: linear-gradient(90deg, #00ffff, #0088ff) !important; }
+        
+        #weapon-status { position: absolute; bottom: 30px; right: 30px; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; font-family: monospace; }
+        #ammo-display { background: rgba(10, 5, 20, 0.85); border: 1px solid #ff4500; padding: 10px 20px; color: #fff; font-size: 14pt; font-weight: bold; border-radius: 4px; }
+        
+        .score-container { background: rgba(10, 5, 20, 0.85); border: 1px solid #00ffcc; padding: 12px 25px; border-radius: 4px; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
+        #money-display { color: #00ffcc; font-size: 14pt; font-weight: bold; }
+        #score-display { color: #ffff00; font-size: 16pt; font-weight: 900; }
+        
+        #crosshair { position: absolute; top: 50%; left: 50%; width: 10px; height: 10px; transform: translate(-50%, -50%); pointer-events: none; z-index: 10; }
+        .ch-dot { width: 4px; height: 4px; background: #00ff00; border-radius: 50%; margin: 3px auto; box-shadow: 0 0 3px #00ff00; }
+        
+        #intro-screen { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: #120721; display: flex; flex-direction: column; justify-content: center; align-items: center; z-index: 100; color: #fff; text-align: center; transition: opacity 0.2s ease; }
+        #start-btn { padding: 16px 45px; font-size: 16pt; background: #ff4500; border: none; color: white; font-weight: bold; border-radius: 4px; cursor: pointer; transition: 0.2s; margin-top: 25px; letter-spacing: 1px; }
+        #start-btn:hover { background: #ff5722; transform: scale(1.02); }
+        .controls-info { margin-top: 25px; font-size: 11pt; color: #a59ab5; line-height: 1.6; font-family: monospace; background: rgba(0,0,0,0.3); padding: 15px 30px; border-radius: 4px; }
+        
+        #buy-menu { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); width: 380px; background: rgba(10, 5, 20, 0.95); border: 2px solid #ff4500; border-radius: 6px; padding: 20px; color: white; display: none; z-index: 50; }
+        .menu-item { display: flex; justify-content: space-between; align-items: center; padding: 10px; margin: 6px 0; background: rgba(255,255,255,0.02); border: 1px solid rgba(255,255,255,0.05); border-radius: 4px; cursor: pointer; }
+        .menu-item.locked { opacity: 0.35; cursor: not-allowed; }
+        .menu-item:not(.locked):hover { background: rgba(255,69,0,0.15); border-color: #ff4500; }
+        .menu-title { font-size: 13pt; color: #ff8c00; margin-bottom: 12px; border-bottom: 1px solid #221435; padding-bottom: 5px; text-align: center; font-weight: bold; }
+        .lock-notice { font-size: 8pt; color: #ff3344; display: block; }
+
+        #game-over-screen { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: rgba(5, 2, 10, 0.9); display: none; flex-direction: column; justify-content: center; align-items: center; z-index: 200; color: white; text-align: center; }
+        #game-over-text { font-size: 40pt; font-weight: 900; letter-spacing: 4px; margin: 0; text-transform: uppercase; }
+        #game-over-subtext { font-size: 14pt; color: #bcaed4; margin-top: 10px; font-family: monospace; }
+        .lose-text { color: #ff003c; text-shadow: 0 0 30px #ff003c; }
+
+        @keyframes danger-pulse {
+            from { background: rgba(10, 5, 20, 0.85); }
+            to { background: rgba(200, 0, 40, 0.2); }
+        }
+    </style>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+</head>
+<body>
+
+    <div id="intro-screen">
+        <h1 style="font-size: 32pt; color: #ff4500; letter-spacing: 4px; margin-bottom: 0;">MARS OPERASYONU</h1>
+        <p style="font-size: 11pt; color: #a59ab5; margin-top: 5px;">Mekanik Güncellemesi (Zıplama Dahil) v6.0</p>
+        <button id="start-btn">OYUNU BAŞLAT</button>
+        <div class="controls-info">
+            <strong>KONTROLLER:</strong><br>
+            [W, A, S, D] Hareket | <span style="color: #ffff00; font-weight: bold;">[Space / Boşluk] ZIPlAMA</span><br>
+            [1] Silah | [2] Bıçak (Hızlı Koşma) | [Sol Tık] Ateş / Kesme<br>
+            [Sağ Tık] Yakın Nişan (ADS) | [B] Market Menüsü<br>
+            <span style="color: #00ff66; font-weight: bold;">🦘 Taktik: Bıçağı çekip koşarken zıplarsan çok daha ileriye fırlarsın!</span>
+        </div>
+    </div>
+
+    <div id="game-over-screen">
+        <h1 id="game-over-text" class="lose-text">KAYBETTİN</h1>
+        <p id="game-over-subtext">Sistem yeniden başlatılıyor...</p>
+    </div>
+
+    <div id="buy-menu">
+        <div class="menu-title">SİLAH & SKİN MARKETİ</div>
+        <div id="item-blue" class="menu-item locked" onclick="buyItem('laser_blue', 500, 2)">
+            <div><span>🔷 Plazma Mavisi</span><span class="lock-notice">(Seviye 2)</span></div>
+            <span style="color: #00ffcc;">$500</span>
+        </div>
+        <div id="item-purple" class="menu-item locked" onclick="buyItem('laser_purple', 1000, 3)">
+            <div><span>🔮 Hiper Mor</span><span class="lock-notice">(Seviye 3)</span></div>
+            <span style="color: #00ffcc;">$1000</span>
+        </div>
+        <div id="item-emerald" class="menu-item locked" onclick="buyItem('laser_emerald', 2000, 4)">
+            <div><span>✳️ Zümrüt Yeşili</span><span class="lock-notice">(Seviye 4)</span></div>
+            <span style="color: #00ffcc;">$2000</span>
+        </div>
+        <div id="item-acid" class="menu-item locked" onclick="buyItem('laser_acid', 3500, 5)">
+            <div><span>☣️ Asit Sarısı</span><span class="lock-notice">(Seviye 5)</span></div>
+            <span style="color: #00ffcc;">$3500</span>
+        </div>
+        <div class="menu-item" onclick="buyItem('medkit', 300, 1)">
+            <span>❤️ Sağlık Kiti (+50 HP)</span>
+            <span style="color: #00ffcc;">$300</span>
+        </div>
+        <p style="text-align:center; font-size:9pt; color:#887799; margin-top:15px;">Kapatmak için [B] basın.</p>
+    </div>
+
+    <div id="hud">
+        <div id="title-container"><h1 id="title-text" class="kral-style">KRAL</h1></div>
+        
+        <div id="vitals">
+            <div id="hp-container-box" class="stat-container">
+                <div id="hp-box">HP: 100</div>
+                <div id="hp-bar-bg"><div id="hp-bar-fill"></div></div>
+            </div>
+            <div id="xp-container-box" class="stat-container xp-theme">
+                <div id="xp-box">LVL: 1</div>
+                <div id="xp-bar-bg"><div id="xp-bar-fill"></div></div>
+            </div>
+            <div id="side-box-container" class="stat-container" style="padding: 5px 20px; font-size: 11pt; color: #ff8c00;">
+                <span id="side-box">EKİPMAN: LAZER SİLAHI</span>
+            </div>
+        </div>
+
+        <div id="weapon-status">
+            <div id="ammo-display">DESEN: STANDART KIRMIZI</div>
+            <div class="score-container">
+                <div id="money-display">KASA: $0</div>
+                <div id="score-display">SKOR: 0</div>
+            </div>
+        </div>
+
+        <div id="crosshair"><div class="ch-dot"></div></div>
+    </div>
+
+    <div id="canvas-container"></div>
+
+    <script>
+        let scene, camera, renderer, moveForward=false, moveBackward=false, moveLeft=false, moveRight=false;
+        let prevTime = performance.now(), velocity = new THREE.Vector3(), direction = new THREE.Vector3();
+        let hp = 100, score = 0, money = 0, currentSide = "T", activeLaserColor = 0xff4500, isMenuOpen = false;
+        
+        let currentLevel = 1, currentXp = 0, xpToNextLevel = 100;
+        let activeWeapon = "gun"; 
+        let isAiming = false; 
+
+        // Zıplama Fizik Değişkenleri
+        let canJump = true;
+        const playerHeight = 2.0; // Göz hizası yüksekliği (Normalde Y=2 yerdeyken)
+
+        let enemies = [], obstacles = [], rotatingMeteors = [], enemyProjectiles = [];
+        let pitchObject = new THREE.Object3D(), yawObject = new THREE.Object3D();
+        let weaponGroup, gunMesh, knifeMesh, isGameStarted = false, isGameOver = false;
+        const raycaster = new THREE.Raycaster(), container = document.getElementById('canvas-container');
+
+        const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        
+        function playSound(type) {
+            let osc = audioCtx.createOscillator(), gain = audioCtx.createGain();
+            
+            if(type === 'hit') { 
+                osc.type = 'triangle'; osc.frequency.setValueAtTime(120, audioCtx.currentTime); 
+                osc.frequency.exponentialRampToValueAtTime(40, audioCtx.currentTime + 0.15);
+            }
+            else if(type === 'knife_slash') { 
+                osc.type = 'sawtooth'; osc.frequency.setValueAtTime(800, audioCtx.currentTime); 
+                osc.frequency.exponentialRampToValueAtTime(300, audioCtx.currentTime + 0.08); 
+            }
+            else if(type === 'alien_shoot') { 
+                osc.type = 'sine'; osc.frequency.setValueAtTime(650, audioCtx.currentTime); 
+                osc.frequency.exponentialRampToValueAtTime(200, audioCtx.currentTime + 0.15); 
+            }
+            else if(type === 'jump') {
+                osc.type = 'sine'; osc.frequency.setValueAtTime(150, audioCtx.currentTime);
+                osc.frequency.exponentialRampToValueAtTime(300, audioCtx.currentTime + 0.1);
+            }
+            else if(type === 'laser') {
+                if (activeLaserColor === 0xff4500) { 
+                    osc.type = 'sawtooth'; osc.frequency.setValueAtTime(450, audioCtx.currentTime);
+                    osc.frequency.exponentialRampToValueAtTime(80, audioCtx.currentTime + 0.12);
+                } else if (activeLaserColor === 0x00ffff) { 
+                    osc.type = 'sine'; osc.frequency.setValueAtTime(880, audioCtx.currentTime);
+                    osc.frequency.exponentialRampToValueAtTime(300, audioCtx.currentTime + 0.1);
+                } else if (activeLaserColor === 0x9900ff) { 
+                    osc.type = 'square'; osc.frequency.setValueAtTime(250, audioCtx.currentTime);
+                    osc.frequency.exponentialRampToValueAtTime(30, audioCtx.currentTime + 0.2);
+                } else if (activeLaserColor === 0x00ff66) { 
+                    osc.type = 'triangle'; osc.frequency.setValueAtTime(600, audioCtx.currentTime);
+                    osc.frequency.exponentialRampToValueAtTime(150, audioCtx.currentTime + 0.15);
+                } else if (activeLaserColor === 0xccff00) { 
+                    osc.type = 'sawtooth'; osc.frequency.setValueAtTime(1200, audioCtx.currentTime);
+                    osc.frequency.exponentialRampToValueAtTime(500, audioCtx.currentTime + 0.08);
+                }
+            }
+            
+            gain.gain.setValueAtTime(type === 'alien_shoot' ? 0.02 : 0.07, audioCtx.currentTime);
+            osc.connect(gain); gain.connect(audioCtx.destination);
+            osc.start(); osc.stop(audioCtx.currentTime + 0.2);
+        }
+
+        function init() {
+            scene = new THREE.Scene(); scene.background = new THREE.Color(0x140924);
+            scene.fog = new THREE.FogExp2(0x140924, 0.01);
+            camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+            
+            pitchObject.add(camera); yawObject.add(pitchObject); yawObject.position.y = playerHeight; scene.add(yawObject);
+
+            weaponGroup = new THREE.Group();
+            createFPSModels();
+            camera.add(weaponGroup);
+
+            scene.add(new THREE.AmbientLight(0x443366, 1.2));
+            let sunLight = new THREE.DirectionalLight(0xff6622, 1.8);
+            sunLight.position.set(60, 100, -50);
+            scene.add(sunLight);
+
+            let floorGeo = new THREE.PlaneGeometry(500, 500); floorGeo.rotateX(-Math.PI / 2);
+            let floorMat = new THREE.MeshLambertMaterial({ color: 0x5a2312 });
+            scene.add(new THREE.Mesh(floorGeo, floorMat));
+
+            createSpaceShip(-40, 65, -150, 1.0, 0x3a3f47);
+            createSpaceShip(90, 75, -110, 1.0, 0x3a3f47);
+
+            let starGeo = new THREE.BufferGeometry();
+            let starCount = 400, starPositions = new Float32Array(starCount * 3);
+            for(let i=0; i<starCount*3; i+=3) {
+                starPositions[i] = (Math.random() - 0.5) * 400;
+                starPositions[i+1] = Math.random() * 120 + 10;
+                starPositions[i+2] = (Math.random() - 0.5) * 400;
+            }
+            starGeo.setAttribute('position', new THREE.BufferAttribute(starPositions, 3));
+            let starMat = new THREE.PointsMaterial({ color: 0xffffff, size: 0.6 });
+            let starField = new THREE.Points(starGeo, starMat); scene.add(starField);
+
+            for (let i = 0; i < 15; i++) {
+                let meteor = new THREE.Mesh(new THREE.DodecahedronGeometry(2), new THREE.MeshLambertMaterial({ color: 0x44332a }));
+                meteor.position.set((Math.random()-0.5)*200, 20 + Math.random()*20, (Math.random()-0.5)*200);
+                scene.add(meteor); rotatingMeteors.push(meteor);
+            }
+
+            let wreckGeo = new THREE.CylinderGeometry(0, 3.5, 12, 5);
+            let wreckMat = new THREE.MeshLambertMaterial({ color: 0x252a2e });
+            for(let i=0; i<8; i++) {
+                let wreck = new THREE.Mesh(wreckGeo, wreckMat); wreck.rotation.z = Math.PI / 2.2;
+                wreck.position.set((Math.random()-0.5)*140, 1.2, (Math.random()-0.5)*140 - 20);
+                scene.add(wreck); obstacles.push(wreck);
+            }
+
+            spawnWave(4);
+            
+            renderer = new THREE.WebGLRenderer({ antialias: false });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            container.appendChild(renderer.domElement);
+
+            window.addEventListener('resize', () => {
+                camera.aspect = window.innerWidth / window.innerHeight; camera.updateProjectionMatrix();
+                renderer.setSize(window.innerWidth, window.innerHeight);
+            });
+            setupInputs();
+            updateLevelUI();
+        }
+
+        function createSpaceShip(x, y, z, scale, hexColor) {
+            let shipGroup = new THREE.Group();
+            let body = new THREE.Mesh(new THREE.ConeGeometry(5 * scale, 14 * scale, 5), new THREE.MeshLambertMaterial({color: hexColor}));
+            body.rotation.x = Math.PI / 2; shipGroup.add(body);
+            let wing = new THREE.Mesh(new THREE.BoxGeometry(16 * scale, 0.6 * scale, 4 * scale), new THREE.MeshLambertMaterial({color: 0x191b20}));
+            wing.position.set(0, 0, 1 * scale); shipGroup.add(wing);
+            let engine = new THREE.Mesh(new THREE.CylinderGeometry(2 * scale, 2 * scale, 1 * scale, 6), new THREE.MeshBasicMaterial({color: 0xff0044}));
+            engine.rotation.x = Math.PI / 2; engine.position.set(0, 0, 7 * scale); shipGroup.add(engine);
+            shipGroup.position.set(x, y, z); return shipGroup;
+        }
+
+        function createFPSModels() {
+            gunMesh = new THREE.Group();
+            const gBody = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.14, 0.75), new THREE.MeshLambertMaterial({ color: 0x2c3235 })); gunMesh.add(gBody);
+            const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.45, 8), new THREE.MeshLambertMaterial({ color: 0x15191b })); barrel.rotateX(Math.PI / 2); barrel.position.set(0, 0, -0.5); gunMesh.add(barrel);
+            const neon = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.04, 0.3), new THREE.MeshBasicMaterial({ color: activeLaserColor })); neon.position.set(0, 0.07, -0.15); gunMesh.add(neon);
+            gunMesh.userData = { neonMaterial: neon.material }; gunMesh.position.set(0.26, -0.24, -0.55); weaponGroup.add(gunMesh);
+
+            knifeMesh = new THREE.Group();
+            const kabza = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.04, 0.2), new THREE.MeshLambertMaterial({ color: 0x111111 })); knifeMesh.add(kabza);
+            const namlu = new THREE.Mesh(new THREE.BoxGeometry(0.01, 0.06, 0.35), new THREE.MeshBasicMaterial({ color: 0x00ffff })); namlu.position.set(0, 0, -0.25); knifeMesh.add(namlu);
+            knifeMesh.position.set(0.24, -0.28, -0.45); knifeMesh.rotation.set(0.2, -0.4, 0); knifeMesh.visible = false; weaponGroup.add(knifeMesh);
+        }
+
+        function spawnWave(count) {
+            let difficultyMultiplier = 1 + (currentLevel - 1) * 0.25; 
+            const shipColors = [0x0088ff, 0x00ff66, 0x9900ff, 0xff5500, 0xff0055];
+            for(let i=0; i<count; i++) {
+                let randomColor = shipColors[Math.floor(Math.random() * shipColors.length)];
+                let enemyShip = createSpaceShip((Math.random()-0.5)*110, 5 + Math.random()*5, -40 - Math.random()*50, 0.28, randomColor);
+                enemyShip.userData = { 
+                    hp: 175 * difficultyMultiplier, 
+                    speed: (4.0 + Math.random()*2) * (1 + (currentLevel-1)*0.1), 
+                    lastShotTime: 0, 
+                    shotCooldown: Math.max(500, (1500 + Math.random()*1000) / (1 + (currentLevel-1)*0.15)),
+                    bobOffset: Math.random() * Math.PI * 2 
+                };
+                scene.add(enemyShip); enemies.push(enemyShip);
+            }
+        }
+
+        function setupInputs() {
+            document.getElementById('start-btn').addEventListener('click', () => { if(!isGameOver) document.body.requestPointerLock(); audioCtx.resume(); });
+            document.addEventListener('pointerlockchange', () => {
+                if (isGameOver) return;
+                if (document.pointerLockElement === document.body) {
+                    document.getElementById('intro-screen').style.opacity = '0';
+                    setTimeout(() => { document.getElementById('intro-screen').style.display = 'none'; }, 200);
+                    isGameStarted = true;
+                } else {
+                    if(!isMenuOpen) {
+                        document.getElementById('intro-screen').style.display = 'flex';
+                        setTimeout(() => { document.getElementById('intro-screen').style.opacity = '1'; }, 10);
+                        isGameStarted = false;
+                    }
+                }
+            });
+
+            document.addEventListener('mousemove', (e) => {
+                if (document.pointerLockElement !== document.body || isGameOver) return;
+                yawObject.rotation.y -= e.movementX * 0.0025; pitchObject.rotation.x -= e.movementY * 0.0025;
+                pitchObject.rotation.x = Math.max(-Math.PI/2.5, Math.min(Math.PI/2.5, pitchObject.rotation.x));
+            });
+
+            document.addEventListener('keydown', (e) => {
+                if (isGameOver) return;
+                if(e.code==='KeyW') moveForward=true; if(e.code==='KeyS') moveBackward=true;
+                if(e.code==='KeyA') moveLeft=true; if(e.code==='KeyD') moveRight=true;
+                if(e.code==='KeyB' && (isGameStarted || isMenuOpen)) toggleMenu();
+                
+                // ZIPLAMA TETİKLEMESİ
+                if(e.code==='Space' && canJump && isGameStarted && !isMenuOpen) {
+                    velocity.y = 12.0; // Yukarı doğru dikey fırlama gücü
+                    canJump = false;   // Tekrar zıplamayı yerle temas edene kadar kilitliyoruz
+                    playSound('jump');
+                }
+
+                if(e.code==='Digit1' && activeWeapon !== "gun" && !isMenuOpen) {
+                    activeWeapon = "gun"; gunMesh.visible = true; knifeMesh.visible = false;
+                    document.getElementById('side-box').innerText = "EKİPMAN: LAZER SİLAHI";
+                }
+                if(e.code==='Digit2' && activeWeapon !== "knife" && !isMenuOpen) {
+                    activeWeapon = "knife"; knifeMesh.visible = true; gunMesh.visible = false;
+                    if(isAiming) { isAiming = false; camera.fov = 75; camera.updateProjectionMatrix(); }
+                    document.getElementById('side-box').innerText = "EKİPMAN: SİBER BIÇAK (+HIZ)";
+                }
+            });
+
+            document.addEventListener('keyup', (e) => {
+                if(e.code==='KeyW') moveForward=false; if(e.code==='KeyS') moveBackward=false;
+                if(e.code==='KeyA') moveLeft=false; if(e.code==='KeyD') moveRight=false;
+            });
+
+            document.addEventListener('mousedown', (e) => { 
+                if (document.pointerLockElement !== document.body || isGameOver) return;
+                if (e.button === 0) { if (activeWeapon === "gun") shot(); else slash(); }
+                if (e.button === 2 && activeWeapon === "gun") { isAiming = true; camera.fov = 45; camera.updateProjectionMatrix(); }
+            });
+            document.addEventListener('mouseup', (e) => { if (e.button === 2) { isAiming = false; camera.fov = 75; camera.updateProjectionMatrix(); } });
+            document.addEventListener('contextmenu', e => e.preventDefault());
+        }
+
+        function shot() {
+            playSound('laser'); raycaster.setFromCamera(new THREE.Vector2(0, 0), camera);
+            gunMesh.position.z += 0.08; setTimeout(() => gunMesh.position.z = isAiming ? -0.4 : -0.55, 60);
+            let pStart = new THREE.Vector3(); gunMesh.children[1].getWorldPosition(pStart);
+            let tDir = new THREE.Vector3(); camera.getWorldDirection(tDir);
+            let targetBodies = enemies.map(group => group.children[0]);
+            let intersects = raycaster.intersectObjects(targetBodies);
+            let pEnd = new THREE.Vector3().copy(yawObject.position).addScaledVector(tDir, 120);
+            if (intersects.length > 0) {
+                let hitEnemyGroup = intersects[0].object.parent; pEnd.copy(intersects[0].point);
+                hitEnemyGroup.userData.hp -= 35;
+                if (hitEnemyGroup.userData.hp <= 0) { playSound('hit'); scene.remove(hitEnemyGroup); enemies = enemies.filter(item => item !== hitEnemyGroup); handleDeath(); }
+            }
+            let geo = new THREE.BufferGeometry().setFromPoints([pStart, pEnd]);
+            let line = new THREE.Line(geo, new THREE.LineBasicMaterial({ color: activeLaserColor })); scene.add(line); setTimeout(() => scene.remove(line), 40);
+        }
+
+        function slash() {
+            playSound('knife_slash'); knifeMesh.rotation.x -= 0.6; knifeMesh.position.z -= 0.1; setTimeout(() => { knifeMesh.rotation.x += 0.6; knifeMesh.position.z += 0.1; }, 100);
+            raycaster.setFromCamera(new THREE.Vector2(0, 0), camera);
+            let targetBodies = enemies.map(group => group.children[0]);
+            let intersects = raycaster.intersectObjects(targetBodies);
+            if (intersects.length > 0 && intersects[0].distance < 7) {
+                let hitEnemyGroup = intersects[0].object.parent; hitEnemyGroup.userData.hp -= 100;
+                if (hitEnemyGroup.userData.hp <= 0) { playSound('hit'); scene.remove(hitEnemyGroup); enemies = enemies.filter(item => item !== hitEnemyGroup); handleDeath(); }
+            }
+        }
+
+        function endGame() {
+            isGameOver = true; isGameStarted = false; document.exitPointerLock();
+            const screen = document.getElementById('game-over-screen'); const subtext = document.getElementById('game-over-subtext'); screen.style.display = 'flex';
+            subtext.innerText = `Skorun: ${score} | Ulaştığın Seviye: ${currentLevel} | Semalar Teslim Düştü.`; setTimeout(() => { location.reload(); }, 4000);
+        }
+
+        function gainXp(amount) {
+            currentXp += amount;
+            if (currentXp >= xpToNextLevel) { currentXp -= xpToNextLevel; currentLevel++; xpToNextLevel = Math.floor(xpToNextLevel * 1.5); showTitle(`SEVİYE ATLADIN: ${currentLevel}!`, "level-style"); }
+            updateLevelUI();
+        }
+
+        function updateLevelUI() {
+            document.getElementById('xp-box').innerText = `LVL: ${currentLevel}`; document.getElementById('xp-bar-fill').style.width = `${(currentXp / xpToNextLevel) * 100}%`;
+            if(currentLevel >= 2) document.getElementById('item-blue').classList.remove('locked');
+            if(currentLevel >= 3) document.getElementById('item-purple').classList.remove('locked');
+            if(currentLevel >= 4) document.getElementById('item-emerald').classList.remove('locked');
+            if(currentLevel >= 5) document.getElementById('item-acid').classList.remove('locked');
+        }
+
+        function handleDeath() {
+            score++; money += 250; gainXp(50);
+            document.getElementById('money-display').innerText = `KASA: $${money}`; document.getElementById('score-display').innerText = `SKOR: ${score}`;
+            if (enemies.length === 0) { showTitle(`FİLO YOK EDİLDİ!`, "kral-style"); spawnWave(4 + Math.floor(currentLevel)); }
+        }
+
+        function updateHealthUI() {
+            const hpBox = document.getElementById('hp-box'), hpFill = document.getElementById('hp-bar-fill'), containerBox = document.getElementById('hp-container-box');
+            hpBox.innerText = `HP: ${Math.floor(hp)}`; hpFill.style.width = `${Math.max(0, hp)}%`;
+            if (hp <= 35) { containerBox.classList.add('danger-alert'); hpBox.classList.add('danger-text'); } else { containerBox.classList.remove('danger-alert'); hpBox.classList.remove('danger-text'); }
+        }
+
+        function showTitle(text, style) {
+            let el = document.getElementById('title-text'); el.innerText = text; el.className = style; document.getElementById('title-container').style.display = 'block';
+            setTimeout(() => document.getElementById('title-container').style.display = 'none', 3000);
+        }
+
+        function toggleMenu() {
+            isMenuOpen = !isMenuOpen; document.getElementById('buy-menu').style.display = isMenuOpen ? 'block' : 'none';
+            if (isMenuOpen) { document.exitPointerLock(); if(isAiming) { isAiming = false; camera.fov = 75; camera.updateProjectionMatrix(); } } else { document.body.requestPointerLock(); }
+        }
+
+        function buyItem(type, cost, requiredLevel) {
+            if (currentLevel < requiredLevel || money < cost) return;
+            money -= cost; document.getElementById('money-display').innerText = `KASA: $${money}`;
+            if (type === 'laser_blue') { activeLaserColor = 0x00ffff; gunMesh.userData.neonMaterial.color.setHex(0x00ffff); document.getElementById('ammo-display').innerText = "DESEN: PLAZMA MAVİSİ"; }
+            else if (type === 'laser_purple') { activeLaserColor = 0x9900ff; gunMesh.userData.neonMaterial.color.setHex(0x9900ff); document.getElementById('ammo-display').innerText = "DESEN: HİPER MOR"; }
+            else if (type === 'laser_emerald') { activeLaserColor = 0x00ff66; gunMesh.userData.neonMaterial.color.setHex(0x00ff66); document.getElementById('ammo-display').innerText = "DESEN: ZÜMRÜT YEŞİLİ"; }
+            else if (type === 'laser_acid') { activeLaserColor = 0xccff00; gunMesh.userData.neonMaterial.color.setHex(0xccff00); document.getElementById('ammo-display').innerText = "DESEN: ASİT SARISI"; }
+            else if (type === 'medkit') { hp = Math.min(100, hp + 50); updateHealthUI(); }
+            toggleMenu();
+        }
+
+        function animate() {
+            requestAnimationFrame(animate);
+            let time = performance.now(), delta = (time - prevTime) / 1000;
+            if (delta > 0.1) delta = 0.1; // Sekme durumunda fiziklerin uçmasını önleme sabitleyicisi
+            
+            rotatingMeteors.forEach(m => { m.rotation.x += 0.2 * delta; m.rotation.y += 0.1 * delta; });
+
+            if (document.pointerLockElement === document.body && !isGameOver) {
+                
+                // --- SİLAH POZİSYON ANİMASYONLARI ---
+                if (activeWeapon === "gun") {
+                    if (isAiming) { gunMesh.position.lerp(new THREE.Vector3(0, -0.12, -0.4), 0.2); } 
+                    else {
+                        let targetX = 0.26 + (moveForward||moveBackward||moveLeft||moveRight ? Math.cos(time * 0.003)*0.006 : 0);
+                        let targetY = -0.24 + (moveForward||moveBackward||moveLeft||moveRight ? Math.sin(time * 0.007)*0.01 : Math.sin(time*0.001)*0.003);
+                        gunMesh.position.lerp(new THREE.Vector3(targetX, targetY, -0.55), 0.2);
+                    }
+                } else {
+                    let targetY = -0.28 + (moveForward||moveBackward||moveLeft||moveRight ? Math.sin(time * 0.009)*0.015 : Math.sin(time*0.001)*0.002);
+                    knifeMesh.position.lerp(new THREE.Vector3(0.24, targetY, -0.45), 0.2);
+                }
+
+                // --- SÜRTÜNME VE YATAY HAREKET HESABI ---
+                velocity.x -= velocity.x * 10.0 * delta; 
+                velocity.z -= velocity.z * 10.0 * delta;
+
+                // Yerçekimi İvmesi (Aşağı doğru sürekli çeken kuvvet)
+                velocity.y -= 32.0 * delta; 
+
+                direction.z = Number(moveForward) - Number(moveBackward); 
+                direction.x = Number(moveRight) - Number(moveLeft);
+                direction.normalize();
+
+                let currentBaseSpeed = (activeWeapon === "knife") ? 570.0 : 380.0;
+                if (moveForward || moveBackward) velocity.z -= direction.z * currentBaseSpeed * delta;
+                if (moveLeft || moveRight) velocity.x -= direction.x * currentBaseSpeed * delta;
+                
+                let oldX = yawObject.position.x, oldZ = yawObject.position.z;
+                
+                // Yatay eksen hareketini uygula
+                yawObject.translateX(-velocity.x * delta); 
+                yawObject.translateZ(velocity.z * delta);
+                
+                // Dikey eksen (Zıplama / Düşüş) hareketini uygula
+                yawObject.position.y += velocity.y * delta;
+
+                // --- TABAN ZEMİN KONTROLÜ (Yerçekimi Sınırı) ---
+                if (yawObject.position.y < playerHeight) {
+                    velocity.y = 0;
+                    yawObject.position.y = playerHeight; // Karakterin yere basmasını garanti eder
+                    canJump = true; // Yere basınca tekrar zıplama aktif olur
+                }
+
+                // Engel Çarpışma Testi
+                obstacles.forEach(obs => {
+                    if (yawObject.position.distanceTo(obs.position) < 4.8) { yawObject.position.x = oldX; yawObject.position.z = oldZ; }
+                });
+
+                // --- GEMİLERİN HAVA HAREKETLERİ & YER BULMA ---
+                enemies.forEach(enemy => {
+                    enemy.lookAt(yawObject.position.x, enemy.position.y, yawObject.position.z);
+                    enemy.position.y += Math.sin(time * 0.003 + enemy.userData.bobOffset) * 0.02;
+
+                    let dist = enemy.position.distanceTo(yawObject.position);
+                    if(dist > 18) {
+                        let dir = new THREE.Vector3().subVectors(yawObject.position, enemy.position); dir.y = 0; dir.normalize();
+                        enemy.position.addScaledVector(dir, enemy.userData.speed * delta);
+                    }
+
+                    if (time - enemy.userData.lastShotTime > enemy.userData.shotCooldown) {
+                        enemy.userData.lastShotTime = time; playSound('alien_shoot');
+                        let projectile = new THREE.Mesh(new THREE.SphereGeometry(0.3, 8, 8), new THREE.MeshBasicMaterial({ color: 0xff0044 }));
+                        projectile.position.copy(enemy.position);
+                        let projectileDir = new THREE.Vector3().subVectors(yawObject.position, projectile.position).normalize();
+                        let projSpeed = 24 * (1 + (currentLevel - 1) * 0.05);
+                        projectile.userData = { dir: projectileDir, speed: projSpeed }; 
+                        scene.add(projectile); enemyProjectiles.push(projectile);
+                    }
+                });
+
+                // Mermi Kontrolleri
+                for (let i = enemyProjectiles.length - 1; i >= 0; i--) {
+                    let proj = enemyProjectiles[i]; proj.position.addScaledVector(proj.userData.dir, proj.userData.speed * delta);
+                    let pDist = proj.position.distanceTo(yawObject.position);
+                    if (pDist < 1.6) {
+                        hp = Math.max(0, hp - 12); updateHealthUI();
+                        scene.remove(proj); enemyProjectiles.splice(i, 1);
+                        if (hp <= 0) { endGame(); } continue;
+                    }
+                    if (proj.position.length() > 350) { scene.remove(proj); enemyProjectiles.splice(i, 1); }
+                }
+            }
+            prevTime = time; renderer.render(scene, camera);
+        }
+        init(); animate();
+    </script>
+</body>
+</html>
